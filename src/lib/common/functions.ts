@@ -39,3 +39,16 @@ export function pageSlice<T>(rows: T[], page: number, pageSize: number): T[] {
 	const start = (Math.max(1, page) - 1) * pageSize;
 	return rows.slice(start, start + pageSize);
 }
+
+/** 'YYYY-MM-DD' -> 'M/D/YYYY' without going through Date (no time zone shift). null/'' -> '—'. */
+export function formatIsoDate(d: string | null | undefined): string {
+	if (!d) return '—';
+	const [y, m, day] = d.split('-');
+	if (!y || !m || !day) return d;
+	return `${Number(m)}/${Number(day)}/${y}`;
+}
+
+/** 1234.5 -> '1,234.50' */
+export function formatAmount(n: number): string {
+	return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}

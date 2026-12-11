@@ -3,6 +3,7 @@
     import type { IAccountInvoice, ICustomerDetails, IPayment } from "$lib/common/types";
     import { formatPhoneNumber, formatTimePeriod, pageSlice } from "$lib/common/functions";
     import TablePager from "$lib/components/TablePager.svelte";
+    import CapitalCredits from "$lib/components/CapitalCredits.svelte";
     import { onMount } from "svelte";
     import { showError } from '$lib/stores/error';
 
@@ -373,6 +374,8 @@
                 label="invoices"
             />
         </div>
+
+        <CapitalCredits customerid={customerDetails.customer.customerid} />
     </section>
 {:else}
     <p class="text-sm text-slate-500">Customer not found</p>
