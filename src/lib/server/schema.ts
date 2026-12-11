@@ -20,6 +20,7 @@ export async function isInvoiceViewReady(): Promise<boolean> {
 
 /**
  * Idempotent schema additions the app relies on. Safe to run on every startup.
+ * Never throws: each step logs its own failure.
  *
  * Invoices (table `files`, loaded by go-csv2pg-migrator from the vault export CSV)
  * link to payments (table `pay_hist`) by account + billing period:
@@ -31,6 +32,60 @@ export async function isInvoiceViewReady(): Promise<boolean> {
  * so the generated column and the view survive reloads.
  */
 export async function ensureSchema(): Promise<void> {
+	// Each step runs on its own, so one failing (e.g. a table not loaded yet) doesn't block the other.
+	const steps: [string, () => Promise<void>][] = [
+		['invoice setup', ensureInvoiceSchema],
+		['capital credit indexes', ensureCapitalCreditIndexes]
+	]
+	for (const [name, step] of steps) {
+		try {
+			await step()
+		} catch (err) {
+			console.error(
+				{
+					errorMessage: err instanceof Error ? err.message : String(err),
+					errorStack: err instanceof Error ? err.stack : undefined
+				},
+				`ensureSchema: ${name} failed`
+			)
+		}
+	}
+}
+
+/**
+ * Lookup indexes for the capital credit tables (cc_members, cc_prior_years, cc_transaction),
+ * which the customer page reads by customerid. Tables not loaded yet are skipped.
+ * Existing indexes are checked first so a normal startup takes no lock on the tables.
+ */
+async function ensureCapitalCreditIndexes(): Promise<void> {
+	const client = await (await DBInstance.getInstance()).getClient()
+	try {
+		await client.query("SET lock_timeout = '5s'")
+		const tables = ['cc_members', 'cc_prior_years', 'cc_transaction'] as const
+		for (const table of tables) {
+			const exists = await client.query(`select to_regclass($1) is not null as ok`, [`public.${table}`])
+			if (!exists.rows[0]?.ok) {
+				console.warn(`ensureSchema: table "${table}" does not exist yet; skipping its index`)
+				continue
+			}
+			const index = `${table}_customerid_idx`
+			const found = await client.query(
+				`select 1 from pg_indexes where schemaname = 'public' and indexname = $1`,
+				[index]
+			)
+			if (found.rowCount === 0) {
+				// Identifiers come from the fixed list above, never from input.
+				await client.query(`create index if not exists ${index} on public.${table} (customerid)`)
+				console.info(`ensureSchema: created index ${index}`)
+			}
+		}
+	} finally {
+		await client.query('RESET lock_timeout').catch(() => {})
+		client.release()
+	}
+}
+
+async function ensureInvoiceSchema(): Promise<void> {
 	const client = await (await DBInstance.getInstance()).getClient()
 	try {
 		await client.query('BEGIN')

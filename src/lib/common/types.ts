@@ -41,8 +41,49 @@ interface IAccountInvoice {
     paymentCount: number,
     hasPdf: boolean
 }
+/** Amounts summed from cc_prior_years. retired = allocated - unretired. */
+interface ICapitalCreditAmounts {
+    patronage: number,
+    allocated: number,
+    retired: number,
+    discounted: number,
+    unretired: number
+}
+interface ICapitalCreditAllocationType extends ICapitalCreditAmounts {
+    patronageType: string
+}
+interface ICapitalCreditAllocationYear extends ICapitalCreditAmounts {
+    year: number,
+    byType: ICapitalCreditAllocationType[]
+}
+interface ICapitalCreditTransaction {
+    postDate: string | null,        // YYYY-MM-DD
+    period: string | null,          // YYYYMM
+    year: string | null,            // allocation year; null for conversion rows (year 0)
+    type: string,                   // P, S, A, U, D, N, C
+    typeLabel: string,
+    patronageType: string | null,
+    allocationType: string | null,
+    amount: number,
+    journal: string | null,
+    set: string | null,
+    reference: string | null
+}
+interface ICapitalCreditMembership {
+    membershipid: string,
+    name: string,
+    membershipDate: string | null,  // YYYY-MM-DD
+    inactiveDate: string | null,
+    estateRetireDate: string | null,
+    goodStanding: boolean | null,
+    nonissuedAmount: number,
+    unclaimedRetiredAmount: number,
+    totals: ICapitalCreditAmounts,
+    allocations: ICapitalCreditAllocationYear[],
+    transactions: ICapitalCreditTransaction[]
+}
 interface ValidationError {
     error: string
 }
 
-export type {ICustomer, ICustomerDetails, IAccount, IPayment, IInvoice, IAccountInvoice, ValidationError}
+export type {ICustomer, ICustomerDetails, IAccount, IPayment, IInvoice, IAccountInvoice, ICapitalCreditAmounts, ICapitalCreditAllocationType, ICapitalCreditAllocationYear, ICapitalCreditTransaction, ICapitalCreditMembership, ValidationError}

@@ -27,6 +27,8 @@ This repo is a SvelteKit + TypeScript app that browses PostgreSQL tables (custom
 - `src/routes/api/customer/[slug]/+server.ts` Customer details API
 - `src/routes/api/payment/[accountid]/+server.ts` Payments (with linked invoice) for an account
 - `src/routes/api/invoice/[fileid]/+server.ts` Streams an invoice PDF
+- `src/routes/api/customer/[slug]/capital-credits/+server.ts` Capital credit memberships, allocation history and transactions for a customer
+- `src/lib/components/CapitalCredits.svelte` + `CapitalCreditMembership.svelte` Capital Credits section of the customer page
 - `src/routes/api/account/[accountid]/invoices/+server.ts` All invoices on file for an account (with amount paid in each period and whether the PDF is on disk)
 - `src/routes/api/account/[slug]/+server.ts` Account details API
 - `src/routes/+layout.svelte` Global layout (breadcrumbs)
@@ -50,6 +52,8 @@ This repo is a SvelteKit + TypeScript app that browses PostgreSQL tables (custom
   - index `files_accountid_bill_period_idx`
   - view `pay_hist_invoice` — each payment plus the invoice it paid (`accountid` + `period` = `bill_period`)
   If `files` or `pay_hist` doesn't exist yet it logs a warning and skips; restart after loading.
+- `ensureSchema()` also adds `customerid` indexes on `cc_members`, `cc_prior_years` and `cc_transaction` (skipped per table if not loaded). Each step logs its own failure; startup never fails.
+- Capital credits belong to the customer (via membership), not an account: every CC file is keyed by Customer ID + Membership ID. `src/lib/server/capitalCredit.ts` reads the tables as the migrator loads them (e.g. `cc_transaction.patronage_type` is NUMERIC, `year` is text with `0` for conversion rows) and normalises in SQL. Retired = allocated - unretired, from `cc_prior_years`.
 - Invoice PDFs are served by `src/routes/api/invoice/[fileid]/+server.ts` from `INVOICE_PDF_DIR` (set in `.env`).
 
 ## Common Scripts
